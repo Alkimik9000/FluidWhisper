@@ -1,4 +1,32 @@
-# FluidVoice
+# FluidWhisper (Linux Fork of FluidVoice)
+
+<p align="center">
+  <img src="linux/docs/screenshot.png" alt="FluidWhisper Linux Dashboard" width="880" />
+</p>
+
+<p align="center">
+  <a href="linux/"><img src="https://img.shields.io/badge/Platform-Linux%20(X11%20%26%20Wayland)-0ea5e9?style=for-the-badge" alt="Linux"/></a>
+  <a href="linux/"><img src="https://img.shields.io/badge/Local%20STT-whisper.cpp%20CUDA%20%2F%20CPU-22c55e?style=for-the-badge" alt="whisper.cpp"/></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue?style=for-the-badge" alt="GPLv3 License"/></a>
+</p>
+
+## What This Fork Is About
+
+**FluidWhisper** (`linux/`) is a native **Linux desktop voice dictation** port and fork of [altic-dev/FluidVoice](https://github.com/altic-dev/FluidVoice).
+
+While upstream FluidVoice focuses on macOS (Swift / Apple Silicon), this fork brings the same fast, local-first dictation workflow and clean dark UI to **Linux** using **Python + PySide6 (Qt WebEngine)** and **`whisper.cpp`**:
+
+- **Local GPU / CPU Speech-to-Text (`whisper.cpp`):** Keep any GGML Whisper model (such as `whisper-large-v3-turbo`) warm in GPU VRAM via `whisper-server` for sub-second local transcription with CUDA acceleration.
+- **Pluggable Cloud STT Providers:** Switch between local `whisper.cpp` and **OpenAI**, **Groq**, **Deepgram**, **Google Gemini**, or any **Custom OpenAI-compatible** endpoint.
+- **Optional AI Text Cleanup:** Clean up filler words, punctuation, and formatting with **OpenAI**, **Anthropic Claude**, **Google Gemini**, **Groq**, **OpenRouter**, or local **Ollama / LM Studio**.
+- **Linux Desktop Integration:** Global hotkey (`ctrl+alt+space`, Push-to-Talk or Toggle), floating waveform overlay, system tray quick-switcher, smart X11/Wayland paste (`Ctrl+Shift+V` in terminals), and searchable SQLite dictation history.
+- **Secure Key Storage:** Stores API keys in GNOME Keyring / Secret Service (with a `0600` local fallback).
+
+See [**`linux/README.md`**](linux/README.md) for installation, CUDA build instructions, and usage.
+
+---
+
+# Upstream FluidVoice (macOS)
 
 <p align="center">
   <a href="https://github.com/altic-dev/FluidVoice/stargazers"><img src="https://img.shields.io/github/stars/altic-dev/FluidVoice?style=social" alt="GitHub stars"/></a>
