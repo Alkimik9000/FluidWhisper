@@ -6,6 +6,7 @@ import logging
 import os
 import shutil
 import subprocess
+import tempfile
 import time
 from collections.abc import Callable
 from typing import Any
@@ -80,18 +81,38 @@ class TextInjector:
         return None
 
     def _write_x11_clipboard(self, data: bytes) -> bool:
+        """Own the X11 clipboard without blocking on a pipe.
+
+        ``xclip`` forks a child that keeps owning the selection, so passing the
+        payload over a pipe (``input=``) leaves the parent waiting on a pipe
+        that never closes, which surfaced as "timed out after 1.5 seconds" and
+        silently dropped dictated text. Feed it from a temp file instead so the
+        parent returns immediately.
+        """
+        path: str | None = None
         try:
-            proc = self._run(
-                ["xclip", "-selection", "clipboard", "-i"],
-                input=data,
-                capture_output=True,
-                timeout=1.5,
-                check=False,
-            )
+            fd, path = tempfile.mkstemp(prefix="fluidwhisper-clip-")
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(data)
+            with open(path, "rb") as payload:
+                proc = self._run(
+                    ["xclip", "-selection", "clipboard", "-i"],
+                    stdin=payload,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=5.0,
+                    check=False,
+                )
             return proc.returncode == 0
         except Exception as exc:
             logger.warning("Failed to write X11 clipboard: %s", exc)
             return False
+        finally:
+            if path:
+                try:
+                    os.unlink(path)
+                except OSError:
+                    pass
 
     def _inject_x11(self, text: str) -> bool:
         previous_clip = self._read_x11_clipboard() if self._config.restore_clipboard else None
