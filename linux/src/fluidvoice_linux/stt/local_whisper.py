@@ -19,6 +19,15 @@ from fluidvoice_linux.stt.base import ProviderTestResult, STTError, STTProvider,
 logger = logging.getLogger(__name__)
 
 
+def _port_is_open(port: int, timeout: float = 0.4) -> bool:
+    """True if something is already accepting TCP connections on 127.0.0.1:port."""
+    import socket
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.settimeout(timeout)
+        return sock.connect_ex(("127.0.0.1", port)) == 0
+
+
 def find_whisper_server_binary(configured: str = "") -> Path | None:
     """Locate the whisper-server executable."""
     candidates: list[Path] = []
@@ -137,6 +146,15 @@ class LocalWhisperServerManager:
 
         with self._lock:
             if self._proc is not None and self._proc.poll() is None and self._active_signature == sig:
+                return base_url
+
+            # Another instance (or an earlier launch) may already own the port.
+            # Adopt it instead of spawning a second whisper-server, which would
+            # double the VRAM footprint and race for the same socket.
+            if _port_is_open(cfg.port):
+                logger.info("Reusing existing whisper-server already listening on port %s", cfg.port)
+                self._proc = None
+                self._active_signature = sig
                 return base_url
 
             self._stop_locked()

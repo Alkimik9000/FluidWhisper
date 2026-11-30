@@ -220,6 +220,15 @@ class InjectionConfig(BaseModel):
     restore_clipboard: bool = True
     paste_delay_ms: int = 75
     terminal_classes: list[str] = Field(default_factory=lambda: list(DEFAULT_TERMINAL_CLASSES))
+    # When enabled, the transcript is pasted and then the send key is pressed,
+    # so dictating inside a chat box submits immediately. Saying one of the
+    # hold phrases at the start of the dictation keeps the text in the field
+    # for review instead of sending it.
+    auto_send: bool = False
+    send_key: str = "Return"
+    hold_prefixes: list[str] = Field(
+        default_factory=lambda: ["review", "draft", "hold", "just paste", "no send"]
+    )
 
 
 class OverlayConfig(BaseModel):

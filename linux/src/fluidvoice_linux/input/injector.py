@@ -27,6 +27,33 @@ def is_terminal_window(wm_class: str, terminal_classes: list[str]) -> bool:
     return any(t in cleaned for t in ("terminal", "konsole", "kitty", "alacritty", "wezterm", "ghostty"))
 
 
+def strip_hold_prefix(text: str, hold_prefixes: list[str]) -> tuple[str, bool]:
+    """Return (text, should_send) after removing a leading hold phrase.
+
+    Saying "review ..." (or "draft", "hold", ...) at the start of a dictation
+    keeps the text in the field for review rather than submitting it. The
+    phrase and any punctuation glued to it are removed from the transcript.
+    """
+    stripped = text.lstrip()
+    if not stripped:
+        return text, True
+
+    lowered = stripped.lower()
+    # Longest phrase first so "just paste" wins over a bare "paste".
+    for prefix in sorted(hold_prefixes, key=len, reverse=True):
+        candidate = prefix.strip().lower()
+        if not candidate or not lowered.startswith(candidate):
+            continue
+        rest = stripped[len(candidate):]
+        if rest and rest[0].isalnum():
+            # e.g. "drafts" must not match "draft"
+            continue
+        rest = rest.lstrip(" \t,.:;-\u2013\u2014\n")
+        return rest, False
+
+    return text, True
+
+
 class TextInjector:
     """Injects transcribed text into the currently focused Linux application."""
 
@@ -47,9 +74,38 @@ class TextInjector:
         """Paste text into the active window. Returns True if paste was triggered."""
         if not text:
             return False
+        text, should_send = strip_hold_prefix(text, self._config.hold_prefixes)
+        if not text.strip():
+            return False
         if self._session_type == "wayland":
-            return self._inject_wayland(text)
-        return self._inject_x11(text)
+            pasted = self._inject_wayland(text)
+        else:
+            pasted = self._inject_x11(text)
+        if pasted and should_send and self._config.auto_send:
+            self._press_send()
+        return pasted
+
+    def _press_send(self) -> bool:
+        """Press the configured send key in the focused window."""
+        key = self._config.send_key or "Return"
+        try:
+            if self._session_type == "wayland":
+                if not shutil.which("wtype"):
+                    logger.info("auto_send skipped: wtype not installed")
+                    return False
+                proc = self._run(["wtype", "-k", key], capture_output=True, timeout=2.0, check=False)
+            else:
+                time.sleep(max(0.05, self._config.paste_delay_ms / 1000.0))
+                proc = self._run(
+                    ["xdotool", "key", "--clearmodifiers", key],
+                    capture_output=True,
+                    timeout=2.0,
+                    check=False,
+                )
+            return proc.returncode == 0
+        except Exception as exc:
+            logger.warning("auto_send key press failed: %s", exc)
+            return False
 
     def _get_active_x11_wm_class(self) -> str:
         try:
